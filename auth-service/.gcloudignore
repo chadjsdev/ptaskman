@@ -1,0 +1,10 @@
+# Never upload local secrets or development files
+.env
+.env.local
+.env.*.local
+*.local
+.git/
+.gitignore
+.gcloudignore
+.DS_Store
+node_modules/

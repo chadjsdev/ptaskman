@@ -1,0 +1,11 @@
+functions-framework==3.*
+google-cloud-secret-manager==2.*
+google-cloud-logging==3.*
+httpx==0.*
+tenacity==8.*
+psycopg2-binary==2.*
+sqlalchemy==2.*
+pydantic==2.*
+pydantic-settings==2.*
+python-dotenv==1.*
+dateparser==1.*

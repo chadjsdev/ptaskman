@@ -1,0 +1,37 @@
+# FastAPI Backend Dependencies
+
+# Web Framework
+fastapi==0.115.*
+uvicorn[standard]>=0.36.0
+pydantic==2.*
+pydantic-settings==2.*
+
+# Database
+sqlalchemy==2.*
+psycopg2-binary==2.*
+alembic==1.*
+
+# HTTP Client
+httpx==0.*
+
+# Authentication & Security
+python-jose[cryptography]==3.*
+passlib[bcrypt]==1.*
+python-multipart==0.*
+
+# Google Cloud
+google-cloud-secret-manager==2.*
+google-cloud-logging==3.*
+
+# CORS & Middleware
+python-dotenv==1.*
+
+# Utilities
+tenacity==8.*
+python-dateutil==2.*
+
+# Development
+pytest==8.*
+pytest-asyncio==0.*
+pytest-cov==6.*
+ruff==0.*
