@@ -214,20 +214,12 @@ Secrets are stored in Google Cloud Secret Manager:
    # Then start each service in separate terminals
    ```
 
-3. **Run database migrations**:
-   ```bash
-   make db-migrate
-   ```
-
-4. **Test locally**:
+3. **Test locally**:
    ```bash
    make test
    ```
 
-5. **Deploy to GCP**:
-   ```bash
-   make deploy
-   ```
+4. **Deploy to GCP**: follow [GETTING_STARTED.md](./GETTING_STARTED.md)
 
 ## Next Steps
 

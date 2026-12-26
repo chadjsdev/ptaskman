@@ -794,7 +794,7 @@ pytest e2e/test_workflows.py
 ### Test Database
 Use separate database:
 ```
-DATABASE_URL=postgresql://test_user:test_pass@localhost:5432/ptaskman_test
+DATABASE_URL=postgresql://test_user:test_pass@localhost:5433/ptaskman_test
 ```
 
 ---
@@ -998,7 +998,7 @@ cd auth-service && npm run dev
 cd functions/fastmail_to_notion && functions-framework --target=main --debug
 
 # Database
-make db-migrate       # Run migrations
+make db-init          # Create tables in a new database
 make db-reset         # Reset database (WARNING: deletes data)
 
 # Testing

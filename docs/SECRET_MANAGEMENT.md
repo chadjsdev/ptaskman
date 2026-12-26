@@ -54,7 +54,7 @@ The application automatically detects the environment and uses the appropriate m
 
 #### Database
 - `DATABASE_URL` - PostgreSQL connection string
-  - Local: `postgresql://ptaskman_user:ptaskman_dev_password@localhost:5432/ptaskman`
+  - Local: `postgresql://ptaskman_user:ptaskman_dev_password@localhost:5433/ptaskman`
 
 #### Better Auth
 - `BETTER_AUTH_SECRET` - Random secret key (min 32 characters)

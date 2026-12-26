@@ -1,11 +1,13 @@
 # PTaskMan - Personal Task Manager Integration Platform
 
-A serverless microservices platform that automates task and email synchronization between Fastmail, Notion, and Sunsama.
+A serverless microservices platform that automates task and email synchronization between Fastmail, Notion, Sunsama, and Todoist.
+
+**Status:** the sync functions, API and auth service are in this repo. The web dashboard is planned but not built yet.
 
 ## Architecture Overview
 
 ```
-Frontend (React + TanStack Router)
+Frontend (React + TanStack Router, planned)
     ↓ (Better Auth client SDK)
 Better Auth Server (Node.js on Cloud Run)
     ↓ (stores sessions in PostgreSQL)
@@ -19,11 +21,11 @@ Python Cloud Functions (Workers)
 ## Services
 
 ### 1. Cloud Functions (Python Workers)
-- `fastmail-to-notion` - Syncs flagged emails to Notion database
-- `fastmail-to-sunsama` - Forwards flagged emails to Sunsama via SMTP
-- `notion-to-sunsama` - Syncs Notion tasks to Sunsama
-- `sunsama-to-notion` - Imports Sunsama tasks into Notion
-- `notion-to-sunsama-update` - Updates existing Sunsama tasks from Notion
+- `fastmail_to_notion` - Syncs flagged emails to a Notion database
+- `notion_email_to_task` - Turns emails marked "Create Task" in Notion into tasks
+- `notion_to_sunsama_sync` - Sends Notion tasks to Sunsama by email
+- `notion_to_todoist` - Syncs Notion tasks to Todoist, with Reclaim labels
+- `sunsama_to_notion` - Imports Sunsama tasks into Notion
 
 ### 2. FastAPI Backend (`/backend`)
 - Job orchestration and triggering
@@ -36,11 +38,11 @@ Python Cloud Functions (Workers)
 - Session management in PostgreSQL
 - OAuth integrations (if needed)
 
-### 4. Frontend Dashboard (`/frontend`)
+### 4. Frontend Dashboard (planned)
 - Real-time job monitoring
 - Manual job triggers
 - Statistics and gamification
-- Built with React + TanStack Router
+- To be built with React + TanStack Router
 
 ## Project Structure
 
@@ -48,15 +50,15 @@ Python Cloud Functions (Workers)
 ptaskman/
 ├── functions/              # Python Cloud Functions
 │   ├── fastmail_to_notion/
-│   ├── fastmail_to_sunsama/
-│   ├── notion_to_sunsama/
+│   ├── notion_email_to_task/
+│   ├── notion_to_sunsama_sync/
+│   ├── notion_to_todoist/
 │   ├── sunsama_to_notion/
 │   └── shared/            # Shared utilities
 ├── backend/               # FastAPI service
 ├── auth-service/          # Better Auth (Node.js)
-├── frontend/              # React dashboard
-├── database/              # SQL schemas and migrations
-├── infrastructure/        # Terraform/GCP config
+├── infrastructure/        # GCP setup scripts
+├── sunsama-notion-sync-main/  # Original JavaScript sync scripts
 └── docs/                  # Documentation
 ```
 
@@ -81,9 +83,6 @@ cd backend && pip install -r requirements.txt
 
 # Install auth service dependencies
 cd auth-service && npm install
-
-# Install frontend dependencies
-cd frontend && npm install
 ```
 
 2. **Set up local PostgreSQL**
@@ -91,10 +90,16 @@ cd frontend && npm install
 docker-compose up -d
 ```
 
-3. **Run database migrations**
+Postgres is exposed on port **5433**, to avoid clashing with a local install on 5432.
+
+3. **Create the database tables**
 ```bash
-cd database
-alembic upgrade head
+# Auth tables
+docker exec -i ptaskman-postgres psql -U ptaskman_user -d ptaskman < auth-service/schema.sql
+
+# Job tracking tables (needs backend/.env.local)
+cd backend
+python -c "from app.core.database import Base, engine; import app.models.job; Base.metadata.create_all(engine)"
 ```
 
 4. **Start services locally**
@@ -109,10 +114,6 @@ uvicorn main:app --reload --port 8000
 
 # Terminal 3: Run Better Auth service
 cd auth-service
-npm run dev
-
-# Terminal 4: Run React frontend
-cd frontend
 npm run dev
 ```
 
@@ -143,7 +144,7 @@ Create `.env.local` files in each service directory:
 # Example: functions/fastmail_to_notion/.env.local
 FASTMAIL_API_TOKEN=your_token_here
 NOTION_API_TOKEN=your_token_here
-DATABASE_URL=postgresql://user:pass@localhost:5432/ptaskman
+DATABASE_URL=postgresql://user:pass@localhost:5433/ptaskman
 ```
 
 **Note**: All `.env.local` files are gitignored and never committed.
@@ -187,13 +188,6 @@ gcloud run deploy ptaskman-auth \
   --set-secrets=DATABASE_URL=DATABASE_URL:latest,BETTER_AUTH_SECRET=BETTER_AUTH_SECRET:latest
 ```
 
-### Deploy Frontend
-```bash
-cd frontend
-npm run build
-gcloud storage cp -r dist/* gs://ptaskman-frontend/
-```
-
 ## Access Control
 
 - **Cloud Functions are private.** Deploy them with `--no-allow-unauthenticated`. Cloud Scheduler calls them with a service account that has the invoker role; see [GETTING_STARTED.md](./GETTING_STARTED.md).
@@ -207,9 +201,9 @@ gcloud storage cp -r dist/* gs://ptaskman-frontend/
 - **Cloud Monitoring**: Dashboards for function invocations, errors, latency
 - **Error Reporting**: Automatic error tracking and alerting
 
-## Gamification Features
+## Gamification Features (planned)
 
-The dashboard includes:
+The dashboard will include:
 - **Streak Counter**: Consecutive successful sync runs
 - **Items Processed**: Total emails/tasks synced with milestone badges
 - **Success Rate**: Percentage with visual health indicators
@@ -217,7 +211,14 @@ The dashboard includes:
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for development guidelines.
+Issues and pull requests are welcome. Before opening a pull request, run the tests:
+
+```bash
+cd backend && pytest
+cd auth-service && npm test
+```
+
+Never commit `.env.local` files or real credentials.
 
 ## License
 

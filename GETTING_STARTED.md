@@ -60,7 +60,7 @@ docker-compose ps
 ```
 
 You can access:
-- **PostgreSQL**: `localhost:5432`
+- **PostgreSQL**: `localhost:5433`
 - **pgAdmin**: `http://localhost:5050` (admin@ptaskman.local / admin)
 
 ### 4. Install Dependencies
@@ -104,14 +104,13 @@ cd ..
 
 ### 5. Set Up Database Schema
 
-We'll need to create the database tables. For now, you can run this SQL manually or wait for Alembic migrations:
-
 ```bash
-# Connect to PostgreSQL
-docker exec -it ptaskman-postgres psql -U ptaskman_user -d ptaskman
+# Auth tables
+docker exec -i ptaskman-postgres psql -U ptaskman_user -d ptaskman < auth-service/schema.sql
 
-# Run the schema from database/schema.sql (once created)
-# Or manually create the tables needed for Better Auth and job tracking
+# Job tracking tables (needs backend/.env.local)
+cd backend
+python -c "from app.core.database import Base, engine; import app.models.job; Base.metadata.create_all(engine)"
 ```
 
 ## Running Services Locally
@@ -174,14 +173,14 @@ Dashboard runs on: `http://localhost:5173`
 Alternatively, use the Makefile for convenience:
 
 ```bash
-# One-time setup
+# One-time setup (also creates the database tables)
 make setup
 
 # Start development (then manually start services in separate terminals)
 make dev-start
 
-# Run database migrations
-make db-migrate
+# Delete all local data and recreate the tables
+make db-reset
 
 # Run tests
 make test
