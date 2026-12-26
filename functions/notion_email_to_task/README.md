@@ -82,7 +82,7 @@ gcloud functions deploy notion-email-to-task \
   --source=. \
   --entry-point=main \
   --trigger-http \
-  --allow-unauthenticated \
+  --no-allow-unauthenticated \
   --set-secrets='NOTION_API_TOKEN=NOTION_API_TOKEN:latest,NOTION_EMAILS_DATABASE_ID=NOTION_EMAILS_DATABASE_ID:latest,NOTION_TASKS_DATABASE_ID=NOTION_TASKS_DATABASE_ID:latest,DATABASE_URL=DATABASE_URL:latest'
 ```
 
@@ -91,9 +91,14 @@ gcloud functions deploy notion-email-to-task \
 Run every 5 minutes to check for new emails marked for conversion:
 
 ```bash
+# Allow only the scheduler's service account to call the function (create it once)
+gcloud iam service-accounts create ptaskman-scheduler
+gcloud functions add-invoker-policy-binding notion-email-to-task --region=us-central1 --member="serviceAccount:ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+
 gcloud scheduler jobs create http notion-email-to-task-schedule \
   --location=us-central1 \
   --schedule="*/5 * * * *" \
   --uri="https://us-central1-YOUR_PROJECT.cloudfunctions.net/notion-email-to-task" \
-  --http-method=GET
+  --http-method=GET \
+  --oidc-service-account-email=ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com
 ```

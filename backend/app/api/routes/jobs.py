@@ -236,7 +236,7 @@ async def trigger_job(request: TriggerJobRequest):
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 function_url,
-                json=request.metadata or {},
+                json=request.extra_data or {},
                 timeout=300.0  # 5 minute timeout for long-running jobs
             )
             response.raise_for_status()

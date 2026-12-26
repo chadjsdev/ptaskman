@@ -183,7 +183,7 @@ External APIs (Fastmail, Notion, Sunsama)
 
 **[app/api/routes/jobs.py](backend/app/api/routes/jobs.py)**
 
-Endpoints created:
+Endpoints created (all require `Authorization: Bearer <session token>`):
 - `GET /api/jobs/status` - List recent job runs (filter by type/status)
 - `GET /api/jobs/{job_id}` - Get detailed job run info with items
 - `GET /api/jobs/stats/overview` - Overall statistics (last N hours)
@@ -339,7 +339,7 @@ All external API logic is centralized in `/functions/shared/clients/`:
 
 ```bash
 # Clone project
-cd mail-to-task
+cd ptaskman
 
 # Set up environment variables
 cp .env.example .env.local
@@ -396,7 +396,7 @@ curl http://localhost:3001/health
 
 # Test FastAPI
 curl http://localhost:8000/health
-curl http://localhost:8000/api/jobs/stats/overview
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/jobs/stats/overview  # see GETTING_STARTED.md
 
 # Test Cloud Function
 curl http://localhost:8080
@@ -433,7 +433,7 @@ gcloud functions deploy fastmail-to-notion \
   --source=. \
   --entry-point=main \
   --trigger-http \
-  --allow-unauthenticated \
+  --no-allow-unauthenticated \
   --set-secrets='FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest,NOTION_API_TOKEN=NOTION_API_TOKEN:latest,NOTION_EMAILS_DATABASE_ID=NOTION_EMAILS_DATABASE_ID:latest,DATABASE_URL=DATABASE_URL:latest'
 ```
 
@@ -452,6 +452,7 @@ gcloud run deploy ptaskman-api \
   --region=us-central1 \
   --platform=managed \
   --allow-unauthenticated \
+  --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,API_CORS_ORIGINS=https://YOUR_FRONTEND_URL' \
   --set-secrets='DATABASE_URL=DATABASE_URL:latest,BETTER_AUTH_SECRET=BETTER_AUTH_SECRET:latest'
 ```
 
@@ -464,7 +465,9 @@ gcloud run deploy ptaskman-auth \
   --source=. \
   --region=us-central1 \
   --platform=managed \
+  --port=3001 \
   --allow-unauthenticated \
+  --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,TRUSTED_ORIGINS=https://YOUR_FRONTEND_URL' \
   --set-secrets='DATABASE_URL=DATABASE_URL:latest,BETTER_AUTH_SECRET=BETTER_AUTH_SECRET:latest'
 ```
 
@@ -472,11 +475,16 @@ gcloud run deploy ptaskman-auth \
 
 ```bash
 # Run fastmail_to_notion every 15 minutes
+# Allow only the scheduler's service account to call the function (create it once)
+gcloud iam service-accounts create ptaskman-scheduler
+gcloud functions add-invoker-policy-binding fastmail-to-notion --region=us-central1 --member="serviceAccount:ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+
 gcloud scheduler jobs create http fastmail-to-notion-schedule \
   --location=us-central1 \
   --schedule="*/15 * * * *" \
   --uri="https://us-central1-YOUR_PROJECT.cloudfunctions.net/fastmail-to-notion" \
-  --http-method=GET
+  --http-method=GET \
+  --oidc-service-account-email=ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com
 ```
 
 ---
@@ -1008,18 +1016,22 @@ gcloud config set project YOUR_PROJECT_ID
 
 # Deploy function
 cd functions/fastmail_to_notion
-gcloud functions deploy fastmail-to-notion --gen2 --runtime=python311 --region=us-central1 --source=. --entry-point=main --trigger-http --set-secrets='FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest,NOTION_API_TOKEN=NOTION_API_TOKEN:latest,NOTION_EMAILS_DATABASE_ID=NOTION_EMAILS_DATABASE_ID:latest,DATABASE_URL=DATABASE_URL:latest'
+gcloud functions deploy fastmail-to-notion --gen2 --runtime=python311 --region=us-central1 --source=. --entry-point=main --trigger-http --no-allow-unauthenticated --set-secrets='FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest,NOTION_API_TOKEN=NOTION_API_TOKEN:latest,NOTION_EMAILS_DATABASE_ID=NOTION_EMAILS_DATABASE_ID:latest,DATABASE_URL=DATABASE_URL:latest'
 
 # Deploy backend
 cd backend
-gcloud run deploy ptaskman-api --source=. --region=us-central1 --set-secrets='DATABASE_URL=DATABASE_URL:latest'
+gcloud run deploy ptaskman-api --source=. --region=us-central1 --allow-unauthenticated --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,API_CORS_ORIGINS=https://YOUR_FRONTEND_URL' --set-secrets='DATABASE_URL=DATABASE_URL:latest'
 
 # View logs
 gcloud functions logs read fastmail-to-notion --limit=100
 gcloud run logs read ptaskman-api --limit=100
 
 # Schedule function
-gcloud scheduler jobs create http fastmail-to-notion-schedule --location=us-central1 --schedule="*/15 * * * *" --uri="FUNCTION_URL" --http-method=GET
+# Allow only the scheduler's service account to call the function (create it once)
+gcloud iam service-accounts create ptaskman-scheduler
+gcloud functions add-invoker-policy-binding fastmail-to-notion --region=us-central1 --member="serviceAccount:ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+
+gcloud scheduler jobs create http fastmail-to-notion-schedule --location=us-central1 --schedule="*/15 * * * *" --uri="FUNCTION_URL" --http-method=GET --oidc-service-account-email=ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com
 ```
 
 ### Database

@@ -7,7 +7,7 @@ This document describes the complete project structure for the PTaskMan serverle
 ## Directory Structure
 
 ```
-mail-to-task/
+ptaskman/
 ├── README.md                    # Main project documentation
 ├── PROJECT_STRUCTURE.md         # This file
 ├── .gitignore                   # Git ignore rules (includes .env.local)

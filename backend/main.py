@@ -3,11 +3,12 @@ FastAPI Backend for PTaskMan
 Main application entry point
 """
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import logging
 
+from app.core.auth import require_session
 from app.core.config import get_settings
 from app.api.routes import jobs
 
@@ -38,8 +39,8 @@ app.add_middleware(
 )
 
 
-# Include routers
-app.include_router(jobs.router, prefix="/api")
+# Include routers (every /api route requires a session)
+app.include_router(jobs.router, prefix="/api", dependencies=[Depends(require_session)])
 
 
 @app.get("/")

@@ -152,6 +152,7 @@ Or use the `--set-secrets` flag during deployment to automatically grant access:
 gcloud functions deploy fastmail-to-notion \
   --gen2 \
   --runtime=python311 \
+  --no-allow-unauthenticated \
   --set-secrets='FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest,NOTION_API_TOKEN=NOTION_API_TOKEN:latest'
 ```
 

@@ -35,7 +35,7 @@ gcloud functions deploy fastmail-to-notion \
   --source=. \
   --entry-point=main \
   --trigger-http \
-  --allow-unauthenticated \
+  --no-allow-unauthenticated \
   --set-secrets='FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest,NOTION_API_TOKEN=NOTION_API_TOKEN:latest,NOTION_EMAILS_DATABASE_ID=NOTION_EMAILS_DATABASE_ID:latest,DATABASE_URL=DATABASE_URL:latest'
 ```
 
@@ -70,9 +70,14 @@ To run this function every 15 minutes:
 
 ```bash
 # Create Cloud Scheduler job
+# Allow only the scheduler's service account to call the function (create it once)
+gcloud iam service-accounts create ptaskman-scheduler
+gcloud functions add-invoker-policy-binding fastmail-to-notion --region=us-central1 --member="serviceAccount:ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+
 gcloud scheduler jobs create http fastmail-to-notion-schedule \
   --location=us-central1 \
   --schedule="*/15 * * * *" \
   --uri="https://us-central1-YOUR_PROJECT.cloudfunctions.net/fastmail-to-notion" \
-  --http-method=GET
+  --http-method=GET \
+  --oidc-service-account-email=ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com
 ```

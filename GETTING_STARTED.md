@@ -19,7 +19,7 @@ Before you begin, ensure you have the following installed:
 ### 1. Clone and Navigate to Project
 
 ```bash
-cd mail-to-task
+cd ptaskman
 ```
 
 ### 2. Set Up Environment Variables
@@ -198,10 +198,16 @@ make clean
 # Health check
 curl http://localhost:3001/health
 
-# Sign up a user
-curl -X POST http://localhost:3001/api/auth/sign-up \
+# Sign up a user (needs ALLOW_SIGN_UP=true in auth-service/.env.local)
+curl -X POST http://localhost:3001/api/auth/sign-up/email \
   -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"password123"}'
+  -d '{"name":"Test User","email":"test@example.com","password":"password123"}'
+
+# Sign in and keep the session token
+TOKEN=$(curl -s -D - -o /dev/null -X POST http://localhost:3001/api/auth/sign-in/email \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"password123"}' \
+  | tr -d '\r' | awk 'tolower($1)=="set-auth-token:" {print $2}')
 ```
 
 ### 2. Test FastAPI Backend
@@ -211,7 +217,7 @@ curl -X POST http://localhost:3001/api/auth/sign-up \
 curl http://localhost:8000/health
 
 # Get job stats (should return empty initially)
-curl http://localhost:8000/api/jobs/stats/overview
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/jobs/stats/overview
 ```
 
 ### 3. Test Cloud Function
@@ -307,6 +313,7 @@ gcloud functions deploy fastmail-to-notion \
   --source=. \
   --entry-point=main \
   --trigger-http \
+  --no-allow-unauthenticated \
   --set-secrets='FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest'
 
 # Deploy FastAPI Backend
@@ -314,6 +321,8 @@ cd backend
 gcloud run deploy ptaskman-api \
   --source=. \
   --region=us-central1 \
+  --allow-unauthenticated \
+  --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,API_CORS_ORIGINS=https://YOUR_FRONTEND_URL' \
   --set-secrets='DATABASE_URL=DATABASE_URL:latest'
 
 # Deploy Better Auth Service
@@ -321,18 +330,26 @@ cd auth-service
 gcloud run deploy ptaskman-auth \
   --source=. \
   --region=us-central1 \
-  --set-secrets='DATABASE_URL=DATABASE_URL:latest'
+  --port=3001 \
+  --allow-unauthenticated \
+  --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,TRUSTED_ORIGINS=https://YOUR_FRONTEND_URL' \
+  --set-secrets='DATABASE_URL=DATABASE_URL:latest,BETTER_AUTH_SECRET=BETTER_AUTH_SECRET:latest'
 ```
 
 ### 4. Set Up Cloud Scheduler
 
 ```bash
 # Schedule fastmail_to_notion to run every 15 minutes
+# Allow only the scheduler's service account to call the function (create it once)
+gcloud iam service-accounts create ptaskman-scheduler
+gcloud functions add-invoker-policy-binding fastmail-to-notion --region=us-central1 --member="serviceAccount:ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+
 gcloud scheduler jobs create http fastmail-to-notion-schedule \
   --location=us-central1 \
   --schedule="*/15 * * * *" \
   --uri="https://REGION-PROJECT.cloudfunctions.net/fastmail-to-notion" \
-  --http-method=GET
+  --http-method=GET \
+  --oidc-service-account-email=ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com
 ```
 
 ## Troubleshooting

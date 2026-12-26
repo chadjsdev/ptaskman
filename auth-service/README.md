@@ -33,10 +33,10 @@ The service will start on `http://localhost:3001`
 ### Better Auth Routes
 All standard Better Auth routes are available under `/api/auth/*`:
 
-- `POST /api/auth/sign-up` - User registration
-- `POST /api/auth/sign-in` - User login
+- `POST /api/auth/sign-up/email` - User registration (only when `ALLOW_SIGN_UP=true`)
+- `POST /api/auth/sign-in/email` - User login; returns the session token in the `set-auth-token` header
 - `POST /api/auth/sign-out` - User logout
-- `GET /api/auth/session` - Get current session
+- `GET /api/auth/get-session` - Get current session
 - And more...
 
 ### Custom Endpoints
@@ -47,7 +47,7 @@ Verify a session token (used by FastAPI backend)
 Request:
 ```json
 {
-  "sessionToken": "token_here"
+  "sessionToken": "value_of_set-auth-token_header"
 }
 ```
 
@@ -83,9 +83,15 @@ gcloud run deploy ptaskman-auth \
   --source=. \
   --region=us-central1 \
   --platform=managed \
+  --port=3001 \
   --allow-unauthenticated \
+  --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,TRUSTED_ORIGINS=https://YOUR_FRONTEND_URL' \
   --set-secrets='DATABASE_URL=DATABASE_URL:latest,BETTER_AUTH_SECRET=BETTER_AUTH_SECRET:latest'
 ```
+
+## Creating Your Account
+
+Sign-up is closed by default because any account can use the API. Set `ALLOW_SIGN_UP=true`, create your account, then remove it.
 
 ## Integration with Frontend
 
@@ -96,15 +102,17 @@ export const authClient = createAuthClient({
   baseURL: "http://localhost:3001", // or your production URL
 });
 
-// Sign up
-await authClient.signUp({
+// Sign up (only when ALLOW_SIGN_UP=true)
+await authClient.signUp.email({
+  name: "Test User",
   email: "user@example.com",
   password: "password123",
 });
 
-// Sign in
-await authClient.signIn({
-  email: "user@example.com",
-  password: "password123",
-});
+// Sign in, keeping the token to send to the API as "Authorization: Bearer <token>"
+let token;
+await authClient.signIn.email(
+  { email: "user@example.com", password: "password123" },
+  { onSuccess: (ctx) => { token = ctx.response.headers.get("set-auth-token"); } },
+);
 ```

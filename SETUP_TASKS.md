@@ -190,6 +190,7 @@ This document tracks all the action items and setup tasks you need to complete f
 
 - [ ] **Test API Endpoints**
   - [ ] Visit `http://localhost:8000/docs` (Swagger UI)
+  - [ ] Sign in and use "Authorize" with your session token (see GETTING_STARTED.md)
   - [ ] Try `/api/jobs/stats/overview` endpoint
   - [ ] Try `/api/jobs/status` endpoint
 
@@ -212,7 +213,7 @@ This document tracks all the action items and setup tasks you need to complete f
     --source=. \
     --entry-point=main \
     --trigger-http \
-    --allow-unauthenticated \
+    --no-allow-unauthenticated \
     --set-secrets='FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest,NOTION_API_TOKEN=NOTION_API_TOKEN:latest,NOTION_EMAILS_DATABASE_ID=NOTION_EMAILS_DATABASE_ID:latest,DATABASE_URL=DATABASE_URL:latest'
   ```
 
@@ -223,6 +224,7 @@ This document tracks all the action items and setup tasks you need to complete f
     --source=. \
     --region=us-central1 \
     --allow-unauthenticated \
+    --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,API_CORS_ORIGINS=https://YOUR_FRONTEND_URL' \
     --set-secrets='DATABASE_URL=DATABASE_URL:latest'
   ```
 
@@ -232,17 +234,24 @@ This document tracks all the action items and setup tasks you need to complete f
   gcloud run deploy ptaskman-auth \
     --source=. \
     --region=us-central1 \
+    --port=3001 \
     --allow-unauthenticated \
+    --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,TRUSTED_ORIGINS=https://YOUR_FRONTEND_URL' \
     --set-secrets='DATABASE_URL=DATABASE_URL:latest,BETTER_AUTH_SECRET=BETTER_AUTH_SECRET:latest'
   ```
 
 - [ ] **Set Up Cloud Scheduler**
   ```bash
+  # Allow only the scheduler's service account to call the function (create it once)
+  gcloud iam service-accounts create ptaskman-scheduler
+  gcloud functions add-invoker-policy-binding fastmail-to-notion --region=us-central1 --member="serviceAccount:ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+
   gcloud scheduler jobs create http fastmail-to-notion-schedule \
     --location=us-central1 \
     --schedule="*/15 * * * *" \
     --uri="https://YOUR_FUNCTION_URL" \
-    --http-method=GET
+    --http-method=GET \
+    --oidc-service-account-email=ptaskman-scheduler@YOUR_PROJECT_ID.iam.gserviceaccount.com
   ```
 
 ### 8. Build Remaining Cloud Functions

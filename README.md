@@ -45,7 +45,7 @@ Python Cloud Functions (Workers)
 ## Project Structure
 
 ```
-mail-to-task/
+ptaskman/
 ├── functions/              # Python Cloud Functions
 │   ├── fastmail_to_notion/
 │   ├── fastmail_to_sunsama/
@@ -160,6 +160,7 @@ gcloud functions deploy fastmail-to-notion \
   --source=. \
   --entry-point=main \
   --trigger-http \
+  --no-allow-unauthenticated \
   --set-secrets=FASTMAIL_API_TOKEN=FASTMAIL_API_TOKEN:latest,NOTION_API_TOKEN=NOTION_API_TOKEN:latest
 ```
 
@@ -169,6 +170,8 @@ cd backend
 gcloud run deploy ptaskman-api \
   --source=. \
   --region=us-central1 \
+  --allow-unauthenticated \
+  --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,API_CORS_ORIGINS=https://YOUR_FRONTEND_URL' \
   --set-secrets=DATABASE_URL=DATABASE_URL:latest
 ```
 
@@ -178,6 +181,9 @@ cd auth-service
 gcloud run deploy ptaskman-auth \
   --source=. \
   --region=us-central1 \
+  --port=3001 \
+  --allow-unauthenticated \
+  --set-env-vars='ENVIRONMENT=production,BETTER_AUTH_URL=https://YOUR_AUTH_URL,TRUSTED_ORIGINS=https://YOUR_FRONTEND_URL' \
   --set-secrets=DATABASE_URL=DATABASE_URL:latest,BETTER_AUTH_SECRET=BETTER_AUTH_SECRET:latest
 ```
 
@@ -187,6 +193,13 @@ cd frontend
 npm run build
 gcloud storage cp -r dist/* gs://ptaskman-frontend/
 ```
+
+## Access Control
+
+- **Cloud Functions are private.** Deploy them with `--no-allow-unauthenticated`. Cloud Scheduler calls them with a service account that has the invoker role; see [GETTING_STARTED.md](./GETTING_STARTED.md).
+- **The API is reachable, but every `/api` route needs a session.** Send the token from sign-in as `Authorization: Bearer <token>`. If the auth service can't be reached, requests are refused.
+- **Sign-up is closed by default**, because any account can use the API. Set `ALLOW_SIGN_UP=true` on the auth service to create your account, then remove it.
+- **Known gap:** `POST /api/jobs/trigger` only calls local functions. It does not yet send the identity token that private, deployed functions require.
 
 ## Monitoring & Logging
 
